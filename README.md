@@ -1,4 +1,4 @@
-# rspamd-teacher
+# rspamd-trainer
 
 Grabs messages from a spam mailbox via IMAP and feeds them to Rspamd for spam/ham learning.
 
@@ -21,8 +21,8 @@ $ . venv/bin/activate
 Manual installation:
 
 ```bash
-$ git clone git@gitlab.onlime.ch:onlime/rspamd-teacher.git
-$ cd rspamd-teacher
+$ git clone git@gitlab.onlime.ch:onlime/rspamd-trainer.git
+$ cd rspamd-trainer
 $ python3 -m venv venv
 $ . venv/bin/activate
 (venv) $ pip install -r requirements.txt
@@ -33,7 +33,7 @@ Deployement via Ansible (https://gitlab.onlime.ch/onlime/infra project):
 ```bash
 $ git clone git@gitlab.onlime.ch:onlime/infra.git
 $ cd infra
-$ ansible-playbook plays/rspamd-teacher.yml
+$ ansible-playbook plays/rspamd-trainer.yml
 ```
 
 ### Configure
