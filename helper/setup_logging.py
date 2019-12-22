@@ -8,7 +8,7 @@ DEFAULT_LOG_LEVEL = logging.INFO
 
 def configure_logging(verbose: bool = False, debug: bool = False):
     log_level = logging.DEBUG if debug else DEFAULT_LOG_LEVEL
-    log_format = '%(asctime)s %(levelname)s (' + RUN_ID + ') ' + ' - %(message)s'
+    log_format = '%(asctime)s %(levelname)s (' + RUN_ID + ') - ' + '%(message)s'
     logfile = path.join('log', 'application.log')
 
     log_handlers = [logging.FileHandler(filename=logfile)]

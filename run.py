@@ -28,7 +28,7 @@ with IMAPClient(HOST, ssl=True) as server:
             p.check_returncode() # If returncode is non-zero, raise a CalledProcessError.
 
             #print(p.returncode)
-            logger.info("rspamc output:\n" + p.stdout)
+            logger.info("rspamc output:\n" + p.stdout.rstrip())
 
             # messsage has been learned, move to learned folder
             server.move([uid], learned_folder)
