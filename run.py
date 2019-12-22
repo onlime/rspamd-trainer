@@ -19,7 +19,7 @@ with IMAPClient(HOST, ssl=True) as server:
         for uid, message_data in server.fetch(messages, 'RFC822').items():
             raw_message = message_data[b'RFC822']
             msg = email.message_from_bytes(raw_message)
-            message_decoded = raw_message.decode('utf-8')
+            message_decoded = msg.as_string()
 
             logger.info('{}:{} From:{} To:{}'.format(report_folder, uid, msg.get('From'), msg.get('To')))
             logger.info('running rspamc {} ...'.format(rspamc_command))
