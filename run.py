@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
-from dotenv import load_dotenv
-from os import getenv
 import email
 from imapclient import IMAPClient
 from subprocess import check_call, check_output, PIPE
-
-load_dotenv()
-HOST = getenv("HOST")
-USERNAME = getenv("USERNAME")
-PASSWORD = getenv("PASSWORD")
-INBOXPREFIX = getenv("INBOXPREFIX")
-
-folder_suffixes = ['spam', 'ham', 'spam_reply']
+from settings import HOST, USERNAME, PASSWORD, INBOXPREFIX, folder_suffixes
 
 with IMAPClient(HOST, ssl=True) as server:
     server.login(USERNAME, PASSWORD)

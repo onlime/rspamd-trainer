@@ -31,9 +31,7 @@ $ . venv/bin/activate
 Deployement via Ansible (https://gitlab.onlime.ch/onlime/infra project):
 
 ```bash
-$ git clone git@gitlab.onlime.ch:onlime/infra.git
-$ cd infra
-$ ansible-playbook plays/rspamd-trainer.yml
+$ ansible-playbook site.yml -l PrimaryMx -l rspamd-trainer
 ```
 
 ### Configure
