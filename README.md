@@ -38,5 +38,4 @@ $ ansible-playbook plays/rspamd-teacher.yml
 
 ### Configure
 
-Special configs can be set in `config/environment.yml`. See `config/default.yml` for config options.
-Our Ansible `dovecot-migration` playbook already took care of this configuration.
+Configuration is stored in `.env`. See `.conf.defaults` for default config options.
