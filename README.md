@@ -38,4 +38,4 @@ $ ansible-playbook plays/rspamd-teacher.yml
 
 ### Configure
 
-Configuration is stored in `.env`. See `.conf.defaults` for default config options.
+Configuration is stored in `.env`. See `.env.defaults` for default config options.
