@@ -19,3 +19,6 @@ ENV/
 env.bak/
 venv.bak/
 config/environment.yml
+
+# Log files
+log/*.log
