@@ -35,6 +35,7 @@ with IMAPClient(HOST, ssl=True) as server:
                     server.subscribe_folder(learned_folder)
                 server.move([uid], learned_folder)
             except CalledProcessError as e:
+                logger.warning('rspamc {} failed on email with Message-ID: {}'.format(rspamc_command, msg.get('Message-ID')))
                 logger.warning('rspamc error ({}): {}'.format(p.returncode, e.output))
                 # move failed message to rspamc_error folder
                 if not server.folder_exists(error_folder):
