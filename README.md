@@ -2,7 +2,7 @@
 
 Grabs messages from a spam mailbox via IMAP and feeds them to Rspamd for spam/ham learning.
 
-## Initial Setup
+## Development
 
 ### Initialize environment
 
@@ -17,6 +17,8 @@ $ . venv/bin/activate
 ```
 
 ## Install
+
+### Install rspamd-trainer
 
 Manual installation:
 
@@ -37,3 +39,13 @@ $ ansible-playbook site.yml -l PrimaryMx -t rspamd-trainer
 ### Configure
 
 Configuration is stored in `.env`. See `.env.defaults` for default config options.
+
+### Setup spam learning mailaccount
+
+Create the mailaccount for spam learning, e.g. spam@example.com (put credentials in `.env`) with at least the following folders:
+
+- `INBOX/report_spam`
+- `INBOX/report_ham`
+- `INBOX/report_spam_reply`
+
+The `INBOX/learned_*` folders will be created by rspamd-trainer upon first moved emails, if they don't exist.

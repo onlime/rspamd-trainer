@@ -2,10 +2,11 @@
 import email
 from helper.setup_logging import configure_logging
 from imapclient import IMAPClient
-from subprocess import run, PIPE
+from subprocess import run, PIPE, CalledProcessError
 from settings import HOST, USERNAME, PASSWORD, INBOXPREFIX, folder_suffixes
 
 logger = configure_logging()
+error_folder = '{}rspamc_error'.format(INBOXPREFIX)
 
 with IMAPClient(HOST, ssl=True) as server:
     server.login(USERNAME, PASSWORD)
@@ -25,10 +26,17 @@ with IMAPClient(HOST, ssl=True) as server:
             logger.info('running rspamc {} ...'.format(rspamc_command))
 
             p = run(['/usr/bin/rspamc', rspamc_command], stdout=PIPE, input=message_decoded, encoding='utf-8')
-            p.check_returncode() # If returncode is non-zero, raise a CalledProcessError.
-
-            #print(p.returncode)
-            logger.info("rspamc output:\n" + p.stdout.rstrip())
-
-            # messsage has been learned, move to learned folder
-            server.move([uid], learned_folder)
+            try:
+                p.check_returncode() # If returncode is non-zero, raise a CalledProcessError.
+                logger.info('rspamc output:\n{}'.format(p.stdout.rstrip()))
+                # messsage has been learned, move to learned folder
+                if not server.folder_exists(learned_folder):
+                    server.create_folder(learned_folder)
+                server.move([uid], learned_folder)
+            except CalledProcessError as e:
+                logger.warning('rspamc error ({}): {}'.format(p.returncode, e.output))
+                # move failed message to rspamc_error folder
+                if not server.folder_exists(error_folder):
+                    server.create_folder(error_folder)
+                server.move([uid], error_folder)
+                logger.warning('email was moved to {}'.format(error_folder))
