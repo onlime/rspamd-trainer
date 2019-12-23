@@ -32,11 +32,13 @@ with IMAPClient(HOST, ssl=True) as server:
                 # messsage has been learned, move to learned folder
                 if not server.folder_exists(learned_folder):
                     server.create_folder(learned_folder)
+                    server.subscribe_folder(learned_folder)
                 server.move([uid], learned_folder)
             except CalledProcessError as e:
                 logger.warning('rspamc error ({}): {}'.format(p.returncode, e.output))
                 # move failed message to rspamc_error folder
                 if not server.folder_exists(error_folder):
                     server.create_folder(error_folder)
+                    server.subscribe_folder(error_folder)
                 server.move([uid], error_folder)
                 logger.warning('email was moved to {}'.format(error_folder))
