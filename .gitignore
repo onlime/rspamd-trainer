@@ -22,3 +22,4 @@ config/environment.yml
 
 # Log files
 log/*.log
+log/*.gz
