@@ -20,11 +20,12 @@ with IMAPClient(HOST, ssl=True) as server:
         for uid, message_data in server.fetch(messages, 'RFC822').items():
             raw_message = message_data[b'RFC822']
             msg = email.message_from_bytes(raw_message)
-            message_decoded = msg.as_string()
 
             logger.info('{}:{} From:{} To:{}'.format(report_folder, uid, msg.get('From'), msg.get('To')))
             logger.info('running rspamc {} ...'.format(rspamc_command))
 
+            #message_decoded = msg.as_string() # might fail with KeyError: 'content-transfer-encoding'
+            message_decoded = raw_message.decode('utf-8')
             p = run(['/usr/bin/rspamc', rspamc_command], stdout=PIPE, input=message_decoded, encoding='utf-8')
             try:
                 p.check_returncode() # If returncode is non-zero, raise a CalledProcessError.
