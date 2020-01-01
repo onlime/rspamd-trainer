@@ -25,8 +25,11 @@ with IMAPClient(HOST, ssl=True) as server:
             logger.info('running rspamc {} ...'.format(rspamc_command))
 
             #message_decoded = msg.as_string() # might fail with KeyError: 'content-transfer-encoding'
-            message_decoded = raw_message.decode(msg.get_content_charset('utf-8'))
-            p = run(['/usr/bin/rspamc', rspamc_command], stdout=PIPE, input=message_decoded, encoding='utf-8')
+            # Content-Type header: RFC1341 https://www.w3.org/Protocols/rfc1341/7_1_Text.html
+            # default character set, which must be assumed in the absence of a charset parameter, is US-ASCII
+            message_charset = msg.get_content_charset('us-ascii')
+            message_decoded = raw_message.decode(message_charset)
+            p = run(['/usr/bin/rspamc', rspamc_command], stdout=PIPE, input=message_decoded, encoding=message_charset)
             try:
                 p.check_returncode() # If returncode is non-zero, raise a CalledProcessError.
                 logger.info('rspamc output:\n{}'.format(p.stdout.rstrip()))
