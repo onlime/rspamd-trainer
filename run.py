@@ -6,7 +6,14 @@ from subprocess import run, PIPE, CalledProcessError
 from settings import HOST, USERNAME, PASSWORD, INBOXPREFIX, folder_suffixes
 
 logger = configure_logging()
-error_folder = '{}rspamc_error'.format(INBOXPREFIX)
+rspamc_error_folder = '{}rspamc_error'.format(INBOXPREFIX)
+decoding_error_folder = '{}decoding_error'.format(INBOXPREFIX)
+
+def move_to_folder(server: object, uid: int, folder: str):
+    if not server.folder_exists(folder):
+        server.create_folder(folder)
+        server.subscribe_folder(folder)
+    server.move([uid], folder)
 
 with IMAPClient(HOST, ssl=True) as server:
     server.login(USERNAME, PASSWORD)
@@ -29,22 +36,24 @@ with IMAPClient(HOST, ssl=True) as server:
             # default character set, which must be assumed in the absence of a charset parameter, is us-ascii
             # But we prefer utf-8 as default charset:
             message_charset = msg.get_content_charset('utf-8')
-            message_decoded = raw_message.decode(message_charset)
+            try:
+                message_decoded = raw_message.decode(message_charset)
+            except UnicodeDecodeError as e:
+                logger.warning('decoding error: {}'.format(e))
+                # move failed message to decoding_error folder
+                move_to_folder(server, uid, decoding_error_folder)
+                logger.warning('email was moved to {}'.format(decoding_error_folder))
+            
+            # pipe decoded messge to rspamc learn_spam|ham
             p = run(['/usr/bin/rspamc', rspamc_command], stdout=PIPE, input=message_decoded, encoding=message_charset)
             try:
                 p.check_returncode() # If returncode is non-zero, raise a CalledProcessError.
                 logger.info('rspamc output:\n{}'.format(p.stdout.rstrip()))
                 # messsage has been learned, move to learned folder
-                if not server.folder_exists(learned_folder):
-                    server.create_folder(learned_folder)
-                    server.subscribe_folder(learned_folder)
-                server.move([uid], learned_folder)
+                move_to_folder(server, uid, learned_folder)
             except CalledProcessError as e:
                 logger.warning('rspamc {} failed on email with Message-ID: {}'.format(rspamc_command, msg.get('Message-ID')))
                 logger.warning('rspamc error ({}): {}'.format(p.returncode, e.output))
                 # move failed message to rspamc_error folder
-                if not server.folder_exists(error_folder):
-                    server.create_folder(error_folder)
-                    server.subscribe_folder(error_folder)
-                server.move([uid], error_folder)
-                logger.warning('email was moved to {}'.format(error_folder))
+                move_to_folder(server, uid, rspamc_error_folder)
+                logger.warning('email was moved to {}'.format(rspamc_error_folder))
