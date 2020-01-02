@@ -43,6 +43,7 @@ with IMAPClient(HOST, ssl=True) as server:
                 # move failed message to decoding_error folder
                 move_to_folder(server, uid, decoding_error_folder)
                 logger.warning('email was moved to {}'.format(decoding_error_folder))
+                continue
             
             # pipe decoded messge to rspamc learn_spam|ham
             p = run(['/usr/bin/rspamc', rspamc_command], stdout=PIPE, input=message_decoded, encoding=message_charset)
