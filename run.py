@@ -46,6 +46,7 @@ with IMAPClient(HOST, ssl=True) as server:
             for charset in charsets:
                 try:
                     message_decoded = raw_message.decode(charset)
+                    message_charset = charset
                     success = True
                     break
                 except UnicodeDecodeError as e:
