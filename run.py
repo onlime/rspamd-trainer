@@ -8,6 +8,12 @@ from settings import HOST, USERNAME, PASSWORD, INBOXPREFIX, folder_suffixes
 logger = configure_logging()
 rspamc_error_folder = '{}rspamc_error'.format(INBOXPREFIX)
 decoding_error_folder = '{}decoding_error'.format(INBOXPREFIX)
+charsets = [
+    'utf-8',
+    'ascii',
+    'latin_1',
+    'iso8859_2'
+]
 
 def move_to_folder(server: object, uid: int, folder: str):
     if not server.folder_exists(folder):
@@ -35,14 +41,20 @@ with IMAPClient(HOST, ssl=True) as server:
             # Content-Type header: RFC1341 https://www.w3.org/Protocols/rfc1341/7_1_Text.html
             # default character set, which must be assumed in the absence of a charset parameter, is us-ascii
             # But we prefer utf-8 as default charset:
-            message_charset = msg.get_content_charset('utf-8')
-            try:
-                message_decoded = raw_message.decode(message_charset)
-            except UnicodeDecodeError as e:
-                logger.warning('decoding error: {}'.format(e))
+            charsets.insert(0, msg.get_content_charset('utf-8'))
+            success = false
+            for charset in charsets:
+                try:
+                    message_decoded = raw_message.decode(charset)
+                    success = true
+                    break
+                except UnicodeDecodeError as e:
+                    logger.warning('decoding error: {}'.format(e))
+
+            if not success:
                 # move failed message to decoding_error folder
                 move_to_folder(server, uid, decoding_error_folder)
-                logger.warning('email was moved to {}'.format(decoding_error_folder))
+                logger.warning('not able to decode message, email was moved to {}'.format(decoding_error_folder))
                 continue
             
             # pipe decoded messge to rspamc learn_spam|ham
