@@ -34,7 +34,8 @@ with IMAPClient(HOST, ssl=True) as server:
             raw_message = message_data[b'RFC822']
             msg = email.message_from_bytes(raw_message)
 
-            logger.info('{}:{} From:{} To:{}'.format(report_folder, uid, msg.get('From'), msg.get('To')))
+            msg_id = msg.get('Message-ID')
+            logger.info('{}:{} From:{} To:{} Message-ID: {}'.format(report_folder, uid, msg.get('From'), msg.get('To'), msg_id))
             logger.info('running rspamc {} ...'.format(rspamc_command))
 
             #message_decoded = msg.as_string() # might fail with KeyError: 'content-transfer-encoding'
@@ -50,12 +51,12 @@ with IMAPClient(HOST, ssl=True) as server:
                     success = True
                     break
                 except UnicodeDecodeError as e:
-                    logger.warning('decoding error: {}'.format(e))
+                    logger.warning('decoding error (Message-ID: {}): {}'.format(msg_id, e))
 
             if not success:
                 # move failed message to decoding_error folder
                 move_to_folder(server, uid, decoding_error_folder)
-                logger.warning('not able to decode message, email was moved to {}'.format(decoding_error_folder))
+                logger.warning('not able to decode message (Message-ID: {}), email was moved to {}'.format(msg_id, decoding_error_folder))
                 continue
             
             # pipe decoded messge to rspamc learn_spam|ham
@@ -66,7 +67,7 @@ with IMAPClient(HOST, ssl=True) as server:
                 # messsage has been learned, move to learned folder
                 move_to_folder(server, uid, learned_folder)
             except CalledProcessError as e:
-                logger.warning('rspamc {} failed on email with Message-ID: {}'.format(rspamc_command, msg.get('Message-ID')))
+                logger.warning('rspamc {} failed on email with Message-ID: {}'.format(rspamc_command, msg_id))
                 logger.warning('rspamc error ({}): {}'.format(p.returncode, e.output))
                 # move failed message to rspamc_error folder
                 move_to_folder(server, uid, rspamc_error_folder)
