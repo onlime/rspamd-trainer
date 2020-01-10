@@ -10,9 +10,9 @@ rspamc_error_folder = '{}rspamc_error'.format(INBOXPREFIX)
 decoding_error_folder = '{}decoding_error'.format(INBOXPREFIX)
 charsets = [
     'utf-8',
-    'ascii',
-    'latin_1',
-    'iso8859_2'
+    'us-ascii',
+    'iso-8859-1', # latin_1
+    'iso-8859-2'
 ]
 
 def move_to_folder(server: object, uid: int, folder: str):
@@ -42,11 +42,11 @@ with IMAPClient(HOST, ssl=True) as server:
             # default character set, which must be assumed in the absence of a charset parameter, is us-ascii
             # But we prefer utf-8 as default charset:
             charsets.insert(0, msg.get_content_charset('utf-8'))
-            success = false
+            success = False
             for charset in charsets:
                 try:
                     message_decoded = raw_message.decode(charset)
-                    success = true
+                    success = True
                     break
                 except UnicodeDecodeError as e:
                     logger.warning('decoding error: {}'.format(e))
