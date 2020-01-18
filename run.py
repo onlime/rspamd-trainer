@@ -9,9 +9,9 @@ logger = configure_logging()
 rspamc_error_folder = '{}rspamc_error'.format(INBOXPREFIX)
 decoding_error_folder = '{}decoding_error'.format(INBOXPREFIX)
 charsets = [
+    'iso-8859-1', # latin_1
     'utf-8',
     'us-ascii',
-    'iso-8859-1', # latin_1
     'iso-8859-2'
 ]
 
@@ -51,8 +51,7 @@ with IMAPClient(HOST, ssl=True) as server:
                     success = True
                     break
                 except UnicodeDecodeError as e:
-                    logger.warning('decoding error (Message-ID: {}): {}'.format(msg_id, e))
-
+                    logger.info('decoding error (Message-ID: {}): {}'.format(msg_id, e))
             if not success:
                 # move failed message to decoding_error folder
                 move_to_folder(server, uid, decoding_error_folder)
