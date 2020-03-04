@@ -53,6 +53,8 @@ with IMAPClient(HOST, ssl=True) as server:
                     break
                 except UnicodeDecodeError as e:
                     logger.info('decoding error (Message-ID: {}): {}'.format(msg_id, e))
+                except LookupError as e:
+                    logger.info(e)
             if not success:
                 # move failed message to decoding_error folder
                 move_to_folder(server, uid, decoding_error_folder)
