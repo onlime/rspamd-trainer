@@ -12,7 +12,8 @@ charsets = [
     'iso-8859-1', # latin_1
     'utf-8',
     'us-ascii',
-    'iso-8859-2'
+    'iso-8859-2',
+    'cp1252'
 ]
 
 def move_to_folder(server: object, uid: int, folder: str):
