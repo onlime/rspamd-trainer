@@ -26,9 +26,9 @@ def configure_logging(verbose: bool = False, debug: bool = False):
     log_handler_application.setFormatter(formatter)
     logger.addHandler(log_handler_application)
 
-    # log messages above WARNING to stderr
+    # log messages above ERROR to stderr
     log_handler_stderr = logging.StreamHandler(stderr)
-    log_handler_stderr.setLevel(logging.WARNING)
+    log_handler_stderr.setLevel(logging.ERROR)
     logger.addHandler(log_handler_stderr)
 
     return logger
