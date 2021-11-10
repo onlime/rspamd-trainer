@@ -69,8 +69,15 @@ with IMAPClient(HOST, ssl=True) as server:
                 # messsage has been learned, move to learned folder
                 move_to_folder(server, uid, learned_folder)
             except CalledProcessError as e:
-                logger.warning('rspamc {} failed on email with Message-ID: {}'.format(rspamc_command, msg_id))
-                logger.warning('rspamc error ({}): {}'.format(p.returncode, e.output))
-                # move failed message to rspamc_error folder
-                move_to_folder(server, uid, rspamc_error_folder)
-                logger.warning('email was moved to {}'.format(rspamc_error_folder))
+                # workaround for 'all learn conditions denied learning spam in default classifier' error
+                # see https://github.com/rspamd/rspamd/issues/3956
+                if 'all learn conditions denied learning' in e.output:
+                    logger.info('rspamc output:\n{}'.format(p.stdout.rstrip()))
+                    # messsage has been learned, move to learned folder
+                    move_to_folder(server, uid, learned_folder)
+                else:
+                    logger.warning('rspamc {} failed on email with Message-ID: {}'.format(rspamc_command, msg_id))
+                    logger.warning('rspamc error ({}): {}'.format(p.returncode, e.output))
+                    # move failed message to rspamc_error folder
+                    move_to_folder(server, uid, rspamc_error_folder)
+                    logger.warning('email was moved to {}'.format(rspamc_error_folder))
