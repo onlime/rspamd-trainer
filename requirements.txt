@@ -1,2 +1,2 @@
-IMAPClient==2.1.0
-python-dotenv==0.10.3
+IMAPClient==2.2.0
+python-dotenv==0.19.2
