@@ -2,6 +2,8 @@
 
 Grabs messages from a spam mailbox via IMAP and feeds them to Rspamd for spam/ham learning (`rspamc learn_spam|learn_ham`).
 
+Further explanation can be found in my blog post: **[pipo.blog: Automated Bayesian Spam/Ham Training with Rspamd](https://pipo.blog/articles/20210311-rspamd-trainer-bayes)**
+
 ## Install
 
 ### Install rspamd-trainer
@@ -69,8 +71,9 @@ For **automated spam/ham learning** via Dovecot/IMAPSieve, I recommend the follo
 
 This does the following:
 
-- Copy an email to the `report_spam` mailbox (to be learned by rspamd-trainer / `rspamc learn_spam`) if any user copies it from elsewhere to his `Spam` folder or if a flag is changed on an email in `Spam` folder.
-- Copy an email to the `report_ham` mailbox (to be learned by rspamd-trainer / `rspamc learn_ham`) if any user copies it from his `Spam` folder to elsewhere.
+- Copy an email to the `report_spam` mailbox (to be learned by rspamd-trainer as **spam**,  `rspamc learn_spam`) if any user copies it from elsewhere to his `Spam` folder or if a flag is changed on an email in `Spam` folder.
+- Copy an email to the `report_spam_reply` mailbox (to be learned by rspamd-trainer as **ham**, `rspamc learn_ham`) if any user replies to or forwards a message from the `Spam` folder
+- Copy an email to the `report_ham` mailbox (to be learned by rspamd-trainer as **ham**, `rspamc learn_ham`) if any user copies it from his `Spam` folder to elsewhere.
 
 Spam/Ham learning is triggered via Dovecot/IMAPSieve configuration in `conf.d/90-sieve.conf`:
 
@@ -115,14 +118,13 @@ if anyof (environment :is "imap.cause" "COPY", environment :is "imap.cause" "APP
     debug_log "learn-spam copy to INBOX/report_spam";
     pipe :copy "dovecot-lda" [ "-d", "spam@example.com", "-m", "INBOX/report_spam" ];
 }
-# Catch replied or forwarded spam
+# Catch replied or forwarded spam (to be learned as ham)
 elsif anyof (allof (hasflag "\\Answered", environment :contains "imap.changedflags" "\\Answered"),
              allof (hasflag "$Forwarded", environment :contains "imap.changedflags" "$Forwarded")) {
     debug_log "${LogMsg}";
-    debug_log "learn-spam copy to INBOX/report_spam_reply";
+    debug_log "learn-ham copy to INBOX/report_spam_reply";
     pipe :copy "dovecot-lda" [ "-d", "spam@example.com", "-m", "INBOX/report_spam_reply" ];
 }
-
 ```
 
 Global `learn-ham.sieve`:

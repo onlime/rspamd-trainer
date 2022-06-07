@@ -27,7 +27,8 @@ with IMAPClient(HOST, ssl=True) as server:
     for suffix in folder_suffixes:
         report_folder = '{}report_{}'.format(INBOXPREFIX, suffix)
         learned_folder = '{}learned_{}'.format(INBOXPREFIX, suffix)
-        rspamc_command = 'learn_spam' if suffix.startswith('spam') else 'learn_ham'
+        # NOTE: We're also going to learn spam_reply as ham!
+        rspamc_command = 'learn_spam' if suffix == 'spam' else 'learn_ham'
 
         server.select_folder(report_folder, readonly=False)
         messages = server.search('ALL')
