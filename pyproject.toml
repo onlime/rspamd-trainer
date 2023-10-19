@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rspamd-trainer"
+authors = [
+    {name = "Philip Iezzi", email = "philip@onlime.ch"},
+]
+description = "Grabs messages from a spam mailbox via IMAP and feeds them to Rspamd for spam/ham learning."
+readme = "README.md"
+requires-python = ">=3.9"
+keywords = ["rspamd", "spam", "ham", "learning", "imap"]
+license = "GPLv3"
+classifiers = [
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "IMAPClient",
+    "python-dotenv",
+]
+dynamic = ["version"]
