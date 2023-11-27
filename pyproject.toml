@@ -11,7 +11,7 @@ description = "Grabs messages from a spam mailbox via IMAP and feeds them to Rsp
 readme = "README.md"
 requires-python = ">=3.9"
 keywords = ["rspamd", "spam", "ham", "learning", "imap"]
-license = {text = "GPLv3", file = "LICENSE"}
+license = { text = "GPL-3.0-only" }
 classifiers = [
     "Programming Language :: Python :: 3",
 ]
