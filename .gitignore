@@ -10,6 +10,11 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Packaging
+build/
+dist/
+*.egg-info/
+
 # Environments
 .env
 .venv
@@ -18,8 +23,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-config/environment.yml
 
 # Log files
-log/*.log
-log/*.gz
+log/

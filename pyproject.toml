@@ -1,22 +1,76 @@
-[build-system]
-requires = ["setuptools"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "rspamd-trainer"
-authors = [
-    {name = "Philip Iezzi", email = "philip@onlime.ch"},
-]
+dynamic = ["version"]
 description = "Grabs messages from a spam mailbox via IMAP and feeds them to Rspamd for spam/ham learning."
 readme = "README.md"
-requires-python = ">=3.9"
-keywords = ["rspamd", "spam", "ham", "learning", "imap"]
-license = { text = "GPL-3.0-only" }
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Onlime GmbH", email = "info@onlime.ch" },
+]
+requires-python = ">=3.13"
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Communications :: Email :: Filters",
 ]
+keywords = ["rspamd", "spam", "ham", "learning", "bayes", "imap"]
+# Ranges instead of ==X.Y.*, so that security fixes in new minor versions are not excluded
 dependencies = [
-    "IMAPClient",
-    "python-dotenv",
+    "IMAPClient>=4.3,<5",
+    "python-dotenv>=1.2.2,<2",
 ]
-dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://github.com/onlime/rspamd-trainer"
+Changelog = "https://github.com/onlime/rspamd-trainer/blob/main/CHANGELOG.md"
+Issues = "https://github.com/onlime/rspamd-trainer/issues"
+
+[project.scripts]
+rspamd-trainer = "rspamd_trainer.cli:main"
+
+# pip install --group dev -e .
+[dependency-groups]
+dev = [
+    "pytest==9.2.*",
+    "ruff==0.17.*",
+]
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = { attr = "rspamd_trainer.__version__" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # isort
+    "UP",           # pyupgrade
+    "B",            # bugbear
+    "S",            # bandit (security)
+]
+ignore = [
+    "S603", "S607",  # rspamc is run with fixed arguments, and found in PATH
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

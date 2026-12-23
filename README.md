@@ -4,167 +4,184 @@ Grabs messages from a spam mailbox via IMAP and feeds them to Rspamd for spam/ha
 
 Further explanation can be found in my blog post: **[pipo.blog: Automated Bayesian Spam/Ham Training with Rspamd](https://pipo.blog/articles/20210311-rspamd-trainer-bayes)**
 
+## Requirements
+
+- Python 3.13 or newer (Debian 13)
+- `rspamc` on the same host, and an Rspamd controller on localhost that accepts it without a password (`secure_ip`)
+- An IMAP server with a valid TLS certificate and support for `MOVE`, e.g. Dovecot
+
 ## Install
 
-### Install rspamd-trainer
-
-Install `rspamd-trainer` with Python 3 venv:
+Install rspamd-trainer as root, but run it as its own user, as it processes mails from strangers:
 
 ```bash
-$ git clone git@gitlab.com:onlime/rspamd-trainer.git
-$ cd rspamd-trainer
+$ git clone --branch v1.0.0 https://github.com/onlime/rspamd-trainer.git /opt/rspamd-trainer
+$ cd /opt/rspamd-trainer
 $ python3 -m venv venv
-$ . venv/bin/activate
-(venv) $ pip install -r requirements.txt
+$ venv/bin/pip install .
+$ useradd --system --home-dir /opt/rspamd-trainer --shell /usr/sbin/nologin rspamd-trainer
+$ install -d -m 2750 -o rspamd-trainer -g adm log
+$ install -m 640 -g rspamd-trainer .env.defaults .env
 ```
 
 ### Configure
 
-Configuration is stored in `.env`. See `.env.defaults` for default config options.
+Set the IMAP account in `.env`:
 
 ```ini
-HOST=localhost
+HOST=imap.example.com
 USERNAME=spam@example.com
 PASSWORD=xxxxxxxxxxxxxxxx
 INBOXPREFIX=INBOX/
 ```
 
-### Setup spam learning mailaccount
+`.env` is read from the current directory. The settings can also be passed as environment variables, but `.env` wins.
 
-Create the mailaccount for spam learning, e.g. spam@example.com (put credentials in `.env`) with at least the following folders:
+### Set up the mail account for learning
 
-- `INBOX/report_spam`
-- `INBOX/report_ham`
-- `INBOX/report_spam_reply`
+Create the account with these folders:
 
-The `INBOX/learned_*` folders will be created by rspamd-trainer upon first moved emails, if they don't exist.
+- `INBOX/report_spam`: learned as spam
+- `INBOX/report_ham`: learned as ham
+- `INBOX/report_spam_reply`: spam that a user replied to or forwarded, learned as ham
 
-## Development
+### Cronjob
 
-### Initialize environment
+Run it every 5 minutes, e.g. in `/etc/cron.d/rspamd-trainer`:
 
-Create venv and install new packages:
-
-```bash
-$ python3 -m venv venv
-$ . venv/bin/activate
-(venv) $ pip install imapclient
-(venv) $ pip install python-dotenv
-(venv) $ pip freeze > requirements.txt
+```
+MAILTO=root
+*/5 * * * * rspamd-trainer cd /opt/rspamd-trainer && venv/bin/rspamd-trainer
 ```
 
 ## Usage
 
-### Cronjob
+rspamd-trainer passes each message in the `report_*` folders to `rspamc` and then moves it to the matching `learned_*` folder, which it creates if needed. Delete old messages there from time to time, e.g. with `doveadm expunge`.
 
-Run rspamd-trainer on a regular basis, e.g. every 5mins via cronjob:
+- **Rspamd declines to learn a message**, e.g. because it has already learned it or is already 95 % sure of the result: the message is moved to `learned_*` as well, with a warning in the log.
+- **Rspamd doesn't answer:** the messages stay where they are for the next run.
+- **Empty messages and those above 50 MB** are moved to `INBOX/rspamc_error`.
 
-```
-*/5 * * * * root /opt/rspamd-trainer/venv/bin/python run.py
-```
+Everything is logged to `log/application.log`. Errors also go to stderr, so cron sends them by mail to `MAILTO`.
 
-### Dovecot / IMAPSieve
+### Upgrade from earlier versions
 
-For **automated spam/ham learning** via Dovecot/IMAPSieve, I recommend the following tutorial:
-
-- [Rspamd: Getting feedback from users with IMAPSieve](https://rspamd.com/doc/tutorials/feedback_from_users_with_IMAPSieve.html)
-
-This does the following:
-
-- Copy an email to the `report_spam` mailbox (to be learned by rspamd-trainer as **spam**,  `rspamc learn_spam`) if any user copies it from elsewhere to his `Spam` folder or if a flag is changed on an email in `Spam` folder.
-- Copy an email to the `report_spam_reply` mailbox (to be learned by rspamd-trainer as **ham**, `rspamc learn_ham`) if any user replies to or forwards a message from the `Spam` folder
-- Copy an email to the `report_ham` mailbox (to be learned by rspamd-trainer as **ham**, `rspamc learn_ham`) if any user copies it from his `Spam` folder to elsewhere.
-
-Spam/Ham learning is triggered via Dovecot/IMAPSieve configuration in `conf.d/90-sieve.conf`:
-
-```ini
-plugin {
-  ###
-  ### Spam learning with IMAPSieve
-  ### see https://rspamd.com/doc/tutorials/feedback_from_users_with_IMAPSieve.html
-  ### Note: MUAs may move message with COPY or APPEND (MS Outlook) (IMAP) command.
-  ###
-  # Spam: From elsewhere to Spam folder or flag changed in Spam folder
-  imapsieve_mailbox1_name = INBOX/Spam
-  imapsieve_mailbox1_causes = COPY APPEND FLAG
-  imapsieve_mailbox1_before = file:/var/lib/dovecot/sieve/learn-spam.sieve
-
-  # Ham: From Spam folder to elsewhere
-  imapsieve_mailbox2_name = *
-  imapsieve_mailbox2_from = INBOX/Spam
-  imapsieve_mailbox2_causes = COPY
-  imapsieve_mailbox2_before = file:/var/lib/dovecot/sieve/learn-ham.sieve
-}
-```
-
-Global `learn-spam.sieve`:
-
-```sieve
-require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "imap4flags", "vnd.dovecot.debug", "variables"];
-
-# Logging
-if address :matches "from" "*" { set "FROM" "${1}"; }
-if address :matches "to" "*" { set "TO" "${1}"; }
-if header :matches "subject" "*" { set "SUBJECT" "${1}"; }
-if header :matches "Message-ID" "*" { set "MSGID" "${1}"; }
-if header :matches "X-Spamd-Result" "*" { set "XSpamdResult" "${1}"; }
-if environment :matches "imap.cause" "*" { set "IMAPCAUSE" "${1}"; }
-debug_log "learn-spam.sieve was triggered on imap.cause=${IMAPCAUSE}: msgid=${MSGID}";
-set "LogMsg" "learn-spam on imap.cause=${IMAPCAUSE}: from=${FROM}, to=${TO}, subject=${SUBJECT}, msgid=${MSGID}, X-Spamd-Result=${XSpamdResult}";
-
-# Spam-learning by storing a copy of the message into spam@example.com
-if anyof (environment :is "imap.cause" "COPY", environment :is "imap.cause" "APPEND") {
-    debug_log "${LogMsg}";
-    debug_log "learn-spam copy to INBOX/report_spam";
-    pipe :copy "dovecot-lda" [ "-d", "spam@example.com", "-m", "INBOX/report_spam" ];
-}
-# Catch replied or forwarded spam (to be learned as ham)
-elsif anyof (allof (hasflag "\\Answered", environment :contains "imap.changedflags" "\\Answered"),
-             allof (hasflag "$Forwarded", environment :contains "imap.changedflags" "$Forwarded")) {
-    debug_log "${LogMsg}";
-    debug_log "learn-ham copy to INBOX/report_spam_reply";
-    pipe :copy "dovecot-lda" [ "-d", "spam@example.com", "-m", "INBOX/report_spam_reply" ];
-}
-```
-
-Global `learn-ham.sieve`:
-
-```sieve
-require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables", "vnd.dovecot.debug"];
-
-# Exclude messages which were moved to Trash (or training mailboxes) from ham learning
-if environment :matches "imap.mailbox" "*" {
-    set "mailbox" "${1}";
-}
-if string "${mailbox}" [ "INBOX/Trash", "INBOX/Deleted Items", "INBOX/Bin", "INBOX/train_ham", "INBOX/train_prob", "INBOX/train_spam" ] {
-    stop;
-}
-
-# Logging
-if address :matches "from" "*" { set "FROM" "${1}"; }
-if address :matches "to" "*" { set "TO" "${1}"; }
-if header :matches "subject" "*" { set "SUBJECT" "${1}"; }
-if header :matches "Message-ID" "*" { set "MSGID" "${1}"; }
-if header :matches "X-Spamd-Result" "*" { set "XSpamdResult" "${1}"; }
-if environment :matches "imap.cause" "*" { set "IMAPCAUSE" "${1}"; }
-debug_log "learn-ham on imap.cause=${IMAPCAUSE}: from=${FROM}, to=${TO}, subject=${SUBJECT}, msgid=${MSGID}, X-Spamd-Result=${XSpamdResult}";
-
-# Ham-learning by storing a copy of the message into spam@example.com
-debug_log "learn-ham copy to INBOX/report_ham";
-pipe :copy "dovecot-lda" [ "-d", "spam@example.com", "-m", "INBOX/report_ham" ];
-```
-
-Prepare Dovecot and compile global Sieve scripts:
+There were no releases before v1.0.0, and the project was on GitLab. In your existing checkout:
 
 ```bash
-$ ln -s /usr/lib/dovecot/dovecot-lda /usr/local/sbin/dovecot-lda
-$ sievec /var/lib/dovecot/sieve/learn-spam.sieve
-$ sievec /var/lib/dovecot/sieve/learn-ham.sieve
+$ git remote set-url origin https://github.com/onlime/rspamd-trainer.git
+$ git fetch --tags && git checkout v1.0.0
+$ rm -rf venv && python3 -m venv venv
+$ venv/bin/pip install .
+```
+
+Then create the user and the `log` directory as above, give the user access to the existing files, and replace the cronjob:
+
+```bash
+$ chown rspamd-trainer:adm log/*
+$ chgrp rspamd-trainer .env && chmod 640 .env
+```
+
+The [changelog](CHANGELOG.md) lists all changes.
+
+## Dovecot / IMAPSieve
+
+Users can train Rspamd by moving mails into and out of their `Spam` folder. This example is for Dovecot 2.4 with the namespace prefix `INBOX/`. For background and the configuration for Dovecot 2.3, see [Rspamd: Getting feedback from users with IMAPSieve](https://rspamd.com/doc/tutorials/feedback_from_users_with_IMAPSieve.html).
+
+- A mail moved to `Spam` is copied to `report_spam`.
+- A mail moved from `Spam` to another folder is copied to `report_ham`.
+- If a user replies to or forwards a mail in `Spam`, it's copied to `report_spam_reply`.
+
+Dovecot configuration:
+
+```
+namespace inbox {
+  mailbox Spam {
+    # From elsewhere to Spam, or flag changed in Spam
+    sieve_script learn-spam {
+      type = before
+      cause = copy append flag
+      path = /etc/dovecot/sieve/learn-spam.sieve
+    }
+  }
+
+  # From Spam to elsewhere. Unlike above, the name needs the prefix of the namespace here.
+  imapsieve_from INBOX/Spam {
+    sieve_script learn-ham {
+      type = before
+      cause = copy
+      path = /etc/dovecot/sieve/learn-ham.sieve
+    }
+  }
+}
+
+protocol imap {
+  mail_plugins {
+    imap_sieve = yes
+  }
+}
+
+sieve_plugins {
+  sieve_imapsieve = yes  # needed by sievec
+  sieve_extprograms = yes
+}
+
+# Only for the global scripts above. Never enable this in sieve_extensions, as any user could then run
+# the programs in sieve_pipe_bin_dir from a personal script.
+sieve_global_extensions {
+  vnd.dovecot.pipe = yes
+}
+sieve_pipe_bin_dir = /usr/local/lib/dovecot-pipe
+```
+
+`/etc/dovecot/sieve/learn-spam.sieve`:
+
+```sieve
+require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "imap4flags"];
+
+# Moved or copied to Spam
+if environment :is "imap.cause" ["COPY", "APPEND"] {
+    pipe :copy "dovecot-lda" ["-d", "spam@example.com", "-m", "INBOX/report_spam"];
+}
+# Replied to or forwarded from Spam, so it was ham
+elsif anyof (allof (hasflag "\\Answered", environment :contains "imap.changedflags" "\\Answered"),
+             allof (hasflag "$Forwarded", environment :contains "imap.changedflags" "$Forwarded")) {
+    pipe :copy "dovecot-lda" ["-d", "spam@example.com", "-m", "INBOX/report_spam_reply"];
+}
+```
+
+`/etc/dovecot/sieve/learn-ham.sieve`:
+
+```sieve
+require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment"];
+
+# Deleting a mail from Spam doesn't make it ham
+if environment :is "imap.mailbox" ["INBOX/Trash", "INBOX/Deleted Items"] {
+    stop;
+}
+pipe :copy "dovecot-lda" ["-d", "spam@example.com", "-m", "INBOX/report_ham"];
+```
+
+Make `dovecot-lda` available to the scripts, and compile them:
+
+```bash
+$ mkdir -p /usr/local/lib/dovecot-pipe
+$ ln -s /usr/lib/dovecot/dovecot-lda /usr/local/lib/dovecot-pipe/
+$ sievec /etc/dovecot/sieve/learn-spam.sieve
+$ sievec /etc/dovecot/sieve/learn-ham.sieve
+```
+
+## Development
+
+```bash
+$ python3 -m venv venv
+$ . venv/bin/activate
+(venv) $ pip install --group dev -e .
+(venv) $ ruff format . && ruff check . && pytest
 ```
 
 ## About rspamd-trainer
 
-The project is hosted on [GitLab](https://gitlab.com/onlime/rspamd-trainer).
-Please use the project's [issue tracker](https://gitlab.com/onlime/rspamd-trainer/issues) if you find bugs.
+The project is hosted on [GitHub](https://github.com/onlime/rspamd-trainer). Please use the [issue tracker](https://github.com/onlime/rspamd-trainer/issues) if you find bugs, but report vulnerabilities [privately](SECURITY.md).
 
-rspamd-trainer was written by [Philip Iezzi](https://gitlab.com/piezzi) for [Onlime GmbH](https://www.onlime.ch).
+rspamd-trainer was written by Philip Iezzi for [Onlime GmbH](https://www.onlime.ch).
